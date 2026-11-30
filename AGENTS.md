@@ -336,3 +336,14 @@ Before declaring any engineering task complete, verify:
 - [ ] Secrets leak scan executed and passed (`pnpm check:secrets`).
 - [ ] All documentation, comments, and default email templates written in English.
 - [ ] Mandatory User Approval obtained before executing `git commit` or `git push`.
+
+---
+
+## Performance & Optimization Guidelines
+
+To preserve frontend performance, resource usage, and network health across the application:
+
+1. **NO Table Polling**: Do not use automated background polling (e.g. short `refetchInterval` in React Query or recursive `setTimeout`/`setInterval` hooks) for listing data tables (like moderation reviews, catalogs, or audit logs).
+2. **Manual Reload Buttons**: Always implement explicit, intuitive refresh/reload buttons to allow users to trigger a manual data refresh on demand.
+3. **Data Caching & Transitions**: Leverage TanStack Query caching mechanisms (`staleTime`, `placeholderData`) to maintain state stability and prevent unnecessary layout flickering during navigation or parameter changes.
+4. **Avoid Costly Component Re-renders**: Heavy computational operations, such as code diff parser logic or static analysis summaries, must be memoized using `useMemo` and `useCallback` to avoid performance degradation.
