@@ -13,6 +13,8 @@
   "i18n-ally.namespace": false,
   "i18n-ally.sourceLanguage": "en",
   "i18n-ally.displayLanguage": "en",
+  "python.languageServer": "None",
+  "cSpell.enabled": false,
   "files.associations": {
     "*.css": "tailwindcss"
   }
