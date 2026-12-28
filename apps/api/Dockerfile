@@ -2,7 +2,8 @@ FROM node:26-alpine AS builder
 
 WORKDIR /app
 
-RUN corepack enable && corepack prepare pnpm@11.10.0 --activate
+# Node.js 26 images no longer bundle Corepack, so install the pinned pnpm via npm.
+RUN npm install -g pnpm@11.10.0 --no-fund --no-audit
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json ./
 COPY packages ./packages
