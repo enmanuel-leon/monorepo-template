@@ -1,6 +1,6 @@
 {
   "name": "monorepo-app-template",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Production-ready fullstack monorepo template with Fastify 5, React 19, Prisma 7, Better Auth, and Docker.",
   "scripts": {
