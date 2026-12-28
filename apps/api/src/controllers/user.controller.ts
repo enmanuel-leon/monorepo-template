@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { auth } from '../lib/auth.js';
+import { withSessionRls } from '../lib/rls-client.js';
 import {
   getUserProfileWithRelations,
   updateUserProfile,
@@ -15,7 +16,9 @@ export async function getCurrentUser(request: FastifyRequest, reply: FastifyRepl
     return reply.status(401).send({ message: 'Unauthorized' });
   }
 
-  const fullUser = await getUserProfileWithRelations(session.user.id);
+  const fullUser = await withSessionRls(session, () =>
+    getUserProfileWithRelations(session.user.id),
+  );
 
   let userResult = session.user;
   if (fullUser) {
@@ -39,15 +42,17 @@ export async function updateUser(
     return reply.status(401).send({ message: 'Unauthorized' });
   }
 
-  const updatedUser = await updateUserProfile(session.user.id, {
-    name: request.body.name,
-    countryCode: request.body.countryCode,
-    timezoneId: request.body.timezoneId,
-    locale: request.body.locale,
-    theme: request.body.theme,
-    hasSeenTour: request.body.hasSeenTour,
-    hasCompletedOnboarding: request.body.hasCompletedOnboarding,
-  });
+  const updatedUser = await withSessionRls(session, () =>
+    updateUserProfile(session.user.id, {
+      name: request.body.name,
+      countryCode: request.body.countryCode,
+      timezoneId: request.body.timezoneId,
+      locale: request.body.locale,
+      theme: request.body.theme,
+      hasSeenTour: request.body.hasSeenTour,
+      hasCompletedOnboarding: request.body.hasCompletedOnboarding,
+    }),
+  );
 
   return reply.send({
     user: updatedUser,

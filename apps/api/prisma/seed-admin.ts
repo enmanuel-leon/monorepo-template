@@ -1,7 +1,9 @@
 import { auth } from '../src/lib/auth.js';
-import { prisma } from '../src/lib/prisma.js';
+import { getAdminPrisma } from '../src/lib/prisma.js';
 import { SEED_DEFAULTS } from '../src/constants/seed.constants.js';
 import { seedAdminEmailSchema, seedAdminPasswordSchema } from '../src/schemas/seed.schema.js';
+
+const prisma = getAdminPrisma();
 
 function getSeedAdminEmail(): string {
   const configuredEmail = process.env.SEED_ADMIN_EMAIL || SEED_DEFAULTS.ADMIN_EMAIL;

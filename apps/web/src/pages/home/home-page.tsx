@@ -1,5 +1,6 @@
 import type React from 'react';
-import { Link } from 'react-router-dom';
+import type { TFunction } from 'i18next';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   Package,
@@ -54,7 +55,7 @@ function getItemStatusBadgeClass(status: string): string {
   return 'bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-400 border-slate-200 dark:border-white/10';
 }
 
-function getItemStatusLabel(status: string, t: (key: string) => string): string {
+function getItemStatusLabel(status: string, t: TFunction): string {
   const normalized = status.toLowerCase();
   if (normalized === 'active') {
     return t('home.statusActive');
@@ -116,7 +117,7 @@ interface RoleConfig {
   label: string;
 }
 
-function getRoleConfig(role: string | null | undefined, t: (key: string) => string): RoleConfig {
+function getRoleConfig(role: string | null | undefined, t: TFunction): RoleConfig {
   if (!role) {
     return {
       icon: Users,
@@ -167,10 +168,7 @@ function extractPasskeysCount(metrics: MetricsSummary | null): number {
   return 0;
 }
 
-function getPasskeysText(
-  count: number,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): string {
+function getPasskeysText(count: number, t: TFunction): string {
   if (count === 1) {
     return t('home.passkeysCount', { count });
   }
@@ -182,10 +180,7 @@ interface BadgeConfig {
   className: string;
 }
 
-function getTwoFactorBadgeConfig(
-  twoFactorEnabled: boolean | undefined,
-  t: (key: string) => string,
-): BadgeConfig {
+function getTwoFactorBadgeConfig(twoFactorEnabled: boolean | undefined, t: TFunction): BadgeConfig {
   if (twoFactorEnabled) {
     return {
       label: t('home.twoFactorActive'),
@@ -199,10 +194,7 @@ function getTwoFactorBadgeConfig(
   };
 }
 
-function getProfileBadgeConfig(
-  isComplete: boolean | undefined,
-  t: (key: string) => string,
-): BadgeConfig {
+function getProfileBadgeConfig(isComplete: boolean | undefined, t: TFunction): BadgeConfig {
   if (isComplete) {
     return {
       label: t('home.profileComplete'),

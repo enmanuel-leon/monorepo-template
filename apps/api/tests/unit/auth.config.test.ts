@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { auth } from '../../src/lib/auth.js';
-import { prisma } from '../../src/lib/prisma.js';
+import { getAdminPrisma } from '../../src/lib/prisma.js';
 import * as emailService from '../../src/services/email/email.service.js';
 
 describe('Auth Configuration and Helper Unit Tests', () => {
@@ -21,7 +21,7 @@ describe('Auth Configuration and Helper Unit Tests', () => {
     const beforeHook = auth.options.hooks?.before as any;
     expect(beforeHook).toBeDefined();
 
-    const findUniqueSpy = vi.spyOn(prisma.user, 'findUnique');
+    const findUniqueSpy = vi.spyOn(getAdminPrisma().user, 'findUnique');
 
     // Case 1: different path
     await beforeHook({ path: '/other-path', body: { email: 'test@example.com' } });
@@ -41,7 +41,7 @@ describe('Auth Configuration and Helper Unit Tests', () => {
     const beforeHook = auth.options.hooks?.before as any;
     expect(beforeHook).toBeDefined();
 
-    vi.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce({
+    vi.spyOn(getAdminPrisma().user, 'findUnique').mockResolvedValueOnce({
       id: 'existing-user-id',
       email: 'taken@example.com',
       name: 'Existing User',
@@ -67,7 +67,7 @@ describe('Auth Configuration and Helper Unit Tests', () => {
 
     const allowUserFn = orgPlugin.options.allowUserToCreateOrganization;
 
-    vi.spyOn(prisma.member, 'findFirst').mockResolvedValueOnce({
+    vi.spyOn(getAdminPrisma().member, 'findFirst').mockResolvedValueOnce({
       id: 'member-owner-1',
       organizationId: 'org-1',
       userId: 'user-1',
@@ -79,7 +79,7 @@ describe('Auth Configuration and Helper Unit Tests', () => {
     const isDenied = await allowUserFn({ id: 'user-1' });
     expect(isDenied).toBe(false);
 
-    vi.spyOn(prisma.member, 'findFirst').mockResolvedValueOnce(null);
+    vi.spyOn(getAdminPrisma().member, 'findFirst').mockResolvedValueOnce(null);
     const isAllowed = await allowUserFn({ id: 'user-2' });
     expect(isAllowed).toBe(true);
   });

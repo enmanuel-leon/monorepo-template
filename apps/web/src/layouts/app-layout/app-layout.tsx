@@ -1,4 +1,4 @@
-import { Outlet, Link, useLocation } from 'react-router-dom';
+import { Outlet, Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useAppLayout } from './use-app-layout';
 import { OrgSwitcher } from '../../components/ui/org-switcher';

@@ -179,16 +179,15 @@ describe('Item API Integration Tests', () => {
     const outsiderItems = JSON.parse(listOutsiderRes.payload);
     expect(outsiderItems).toEqual([]);
 
-    // User B tries to delete User A's organization item -> returns 403 Forbidden
+    // User B tries to delete User A's organization item -> hidden by RLS and returns 404
     const deleteOutsiderRes = await app.inject({
       method: 'DELETE',
       url: `/api/v1/items/${alphaItem.id}`,
       headers: { cookie: cookieB },
     });
-    expect(deleteOutsiderRes.statusCode).toBe(403);
+    expect(deleteOutsiderRes.statusCode).toBe(404);
     const deleteOutsiderBody = JSON.parse(deleteOutsiderRes.payload);
-    expect(deleteOutsiderBody.error.code).toBe(AUTH_ERROR_CODES.FORBIDDEN_ORGANIZATION_ACCESS);
-    expect(deleteOutsiderBody.code).toBe(AUTH_ERROR_CODES.FORBIDDEN_ORGANIZATION_ACCESS);
+    expect(deleteOutsiderBody.error.message).toBe('Item not found.');
 
     // User B tries to create item in Tenant Alpha -> returns 403 Forbidden
     const createOutsiderRes = await app.inject({

@@ -23,8 +23,8 @@ vi.mock('react-i18next', () => ({
 const mockNavigate = vi.fn();
 let mockTabParam: string | undefined = undefined;
 
-vi.mock('react-router-dom', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('react-router-dom')>();
+vi.mock('react-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-router')>();
   return {
     ...actual,
     useNavigate: () => mockNavigate,

@@ -1,28 +1,38 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 import { z } from 'zod';
 import { NODE_ENVIRONMENTS } from '../constants/system.constants.js';
 import { STORAGE_PROVIDERS } from '../constants/storage.constants.js';
 
-function loadEnvFileWithoutOverridingProcessEnv(): void {
-  const processEnv = Object.fromEntries(Object.entries(process.env));
+const CONFIG_DIR = dirname(fileURLToPath(import.meta.url));
+const ROOT_ENV_PATH = resolve(CONFIG_DIR, '../../../../.env');
+const APP_ENV_PATH = resolve(CONFIG_DIR, '../../.env');
 
-  try {
-    process.loadEnvFile('.env');
-  } catch {
-    try {
-      process.loadEnvFile('apps/api/.env');
-    } catch {
-      // Ignored when no environment file exists
-    }
+function readEnvFile(filePath: string): NodeJS.Dict<string> {
+  if (!existsSync(filePath)) {
+    return {};
   }
+  return parseEnv(readFileSync(filePath, 'utf8'));
+}
 
-  for (const [key, value] of Object.entries(processEnv)) {
-    if (value !== undefined) {
-      process.env[key] = value;
+export function loadEnvironmentVariables(
+  targetEnv: NodeJS.ProcessEnv,
+  rootEnvPath: string,
+  appEnvPath: string,
+): void {
+  const rootVars = readEnvFile(rootEnvPath);
+  const appVars = readEnvFile(appEnvPath);
+  const mergedVars = { ...rootVars, ...appVars };
+  for (const [key, value] of Object.entries(mergedVars)) {
+    if (targetEnv[key] === undefined) {
+      targetEnv[key] = value;
     }
   }
 }
 
-loadEnvFileWithoutOverridingProcessEnv();
+loadEnvironmentVariables(process.env, ROOT_ENV_PATH, APP_ENV_PATH);
 
 const envSchema = z.object({
   NODE_ENV: z
@@ -35,9 +45,11 @@ const envSchema = z.object({
     .default('http://localhost:5173')
     .transform((val) => val.split(',').map((origin) => origin.trim())),
   DATABASE_URL: z.string(),
+  DATABASE_ADMIN_URL: z.string().optional(),
   REDIS_URL: z.string().optional(),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url().default('http://localhost:3000'),
+  PASSKEY_RP_ID: z.string().optional(),
   STORAGE_PROVIDER: z
     .enum([STORAGE_PROVIDERS.LOCAL, STORAGE_PROVIDERS.S3, STORAGE_PROVIDERS.GCS])
     .default(STORAGE_PROVIDERS.LOCAL),

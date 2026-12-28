@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../../src/app.js';
-import { prisma } from '../../src/lib/prisma.js';
+import { prisma, getRuntimePrisma } from '../../src/lib/prisma.js';
 import {
   AUTH_ERROR_CODES,
   INVITATION_STATUS,
@@ -360,7 +360,9 @@ describe('Organization Invitations API Integration Tests', () => {
     });
     const cookieHeader = resolveCookieHeader(signUpRes.headers['set-cookie']);
 
-    vi.spyOn(prisma.member, 'findFirst').mockRejectedValueOnce(new Error('Unexpected DB Error'));
+    vi.spyOn(getRuntimePrisma(), '$transaction').mockRejectedValueOnce(
+      new Error('Unexpected DB Error'),
+    );
 
     const res = await app.inject({
       method: 'GET',

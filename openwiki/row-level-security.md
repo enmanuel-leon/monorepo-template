@@ -10,18 +10,33 @@ PostgreSQL Row-Level Security ensures data isolation directly at the database en
 
 ### Role Segregation Model
 
-Two database roles govern database interactions:
+Three database roles are relevant to this deployment:
 
-1. **Scoped Application Role (`monorepo_app`)**
-   - Created with `NOBYPASSRLS`, `NOSUPERUSER`, `NOCREATEDB`, and `NOCREATEROLE`.
-   - Granted `SELECT`, `INSERT`, `UPDATE`, `DELETE` privileges exclusively within schema `public`.
-   - Cannot bypass Row-Level Security policies under any circumstance.
-   - Used for normal API request execution via session transaction wrappers (`withRLS`).
+1. **Dedicated Runtime Application Role (`template_app`)**
+   - Created by migration `20261228000000_create_template_app_role` with `LOGIN`, `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, and `NOBYPASSRLS`.
+   - The password is not stored in migrations; it is set out-of-band with `ALTER ROLE template_app PASSWORD ...`.
+   - Grants are scoped to the current template database only: `CONNECT` on the database, `USAGE` on schemas `public` and `rls_auth`, `SELECT`, `INSERT`, `UPDATE`, `DELETE` on `public` tables, sequence privileges, and `EXECUTE` on `rls_auth` functions (including default privileges for future objects).
+   - Used by `DATABASE_URL` for API runtime. Cannot bypass Row-Level Security policies under any circumstance.
 
 2. **Administrative Superuser Role (`root` / `postgres`)**
    - Possesses `BYPASSRLS` and superuser privileges.
    - Bypasses all RLS policies automatically.
-   - Reserved strictly for running database migrations (`prisma migrate`), schema pushing, integration test database setup, and administrative CLI utilities (`pnpm cli`).
+   - Used via `DATABASE_ADMIN_URL` for running database migrations (`prisma migrate`), schema pushing, seeds, integration test setup and queries, administrative CLI utilities (`pnpm cli`), and privileged Better Auth queries. Falls back to `DATABASE_URL` when unset, but the fail-closed runtime layout requires it.
+
+3. **Legacy Role (`monorepo_app`)**
+   - Historical role created by migration `20260930000000_enable_postgresql_rls_and_app_role`.
+   - Still present on shared VPS clusters and used by other databases (for example `barajas_db`).
+   - Not used by this template's runtime. Do not rotate or modify it when operating `app_template_db`.
+
+> **Enforcement status:** App-wide runtime RLS enforcement is active. `DATABASE_URL` connects as `template_app` (`NOSUPERUSER`, `NOBYPASSRLS`), and business controller handlers execute inside `withSessionRls()` transactions that set `SET LOCAL ROLE template_app` and the session variables below. Transaction or `SET LOCAL ROLE` failures propagate (fail-closed). Better Auth uses the privileged `DATABASE_ADMIN_URL` connection because authentication queries run before a user session context exists.
+
+### Runtime Enforcement Flow
+
+- `apps/api/src/lib/prisma.ts` exports a `PrismaClient`-typed `prisma` proxy backed by `AsyncLocalStorage` (`apps/api/src/lib/rls-context.ts`). Inside a `withRLS()` or `withSessionRls()` callback it delegates to the active transaction client; outside any RLS context it delegates to the runtime client (`template_app`), so queries without session context are denied or filtered by RLS.
+- Controllers wrap business service calls in `withSessionRls(session, ...)` after the 401 session check: items, users, organizations, organization invitations, metrics, and notifications.
+- `auth.controller.ts` is intentionally not wrapped. Better Auth's Prisma adapter and hooks use `getAdminPrisma()` backed by `DATABASE_ADMIN_URL`; this is a documented server-side trust boundary. Never expose the admin URL to clients or frontend code.
+- `reference.controller.ts` is not wrapped; the `country` and `timezone` SELECT policies are `USING (true)`, so read-only catalog queries work as `template_app`.
+- Integration tests apply both RLS migrations in `apps/api/tests/setup/global-setup.ts` after the schema push, so fresh test databases have the roles, schemas, policies, and grants before any RLS-wrapped test runs. Tests connect to the test database with admin credentials and exercise RLS via `SET LOCAL ROLE template_app`.
 
 ### Session Variable Propagation
 
@@ -103,6 +118,11 @@ Row-Level Security is enabled on all core tables:
 - **SELECT**: Public read for all authenticated and unauthenticated queries.
 - **WRITE**: Restricted to platform admins.
 
+### 3.9 Application Behavior Notes Under RLS
+- Deleting an item owned by another tenant is hidden by the item SELECT policy and returns `404` instead of `403`, avoiding row-existence leaks.
+- Organization metrics invitation counts are filtered by the invitation SELECT policy for callers who are not organization owners or admins.
+- Organization creation avoids `INSERT ... RETURNING` on the new organization row by generating the UUID in the application, inserting with `createMany`, and reading the row after owner membership exists.
+
 ---
 
 ## 4. Protecting New Tables: 3-Step Guide
@@ -132,26 +152,57 @@ CREATE POLICY my_new_table_insert_policy ON "my_new_table"
   );
 ```
 
-### Step 3: Grant Privileges to the Scoped Application Role
-Ensure `monorepo_app` has operational permissions on the table:
+### Step 3: Grant Privileges to the Runtime Application Role
+Default privileges from `20261228000000_create_template_app_role` cover tables created by the migration role, but explicit grants keep ad-hoc objects safe:
 ```sql
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "my_new_table" TO monorepo_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "my_new_table" TO template_app;
 ```
 
 ---
 
 ## 5. Troubleshooting & Operational Guide
 
-### Application-Level vs. Administrative Connection Strings
+### Application vs. Administrative Connection Strings
 
-In `apps/api/.env`, two connection strings are configured:
+The application uses a two-variable model in `apps/api/.env`:
+
+- **`DATABASE_URL`**: Runtime connection using the dedicated `template_app` role. The API is fail-closed: queries outside an RLS transaction return no rows or violate policy checks.
+- **`DATABASE_ADMIN_URL`** (required for admin operations): Administrative/superuser connection that bypasses RLS, used for Prisma migrations, seeds, tests, administrative CLI commands, and Better Auth server-side queries. Keep it server-side only. Falls back to `DATABASE_URL` when unset for backward compatibility, but the fail-closed runtime layout requires it.
+
 ```bash
-# Application connection string (RLS strictly enforced via monorepo_app role)
-# DATABASE_URL=postgresql://monorepo_app:monorepo_app_secret@localhost:5432/app_template_db?schema=public
+# Runtime application connection (dedicated fail-closed RLS role)
+DATABASE_URL=postgresql://template_app:<strong-32-char-password>@localhost:5432/app_template_db?schema=public
 
-# Administrative / Superuser connection string (Bypass RLS for CLI, Migrations, Seeds & Tests)
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app_template_db?schema=public
+# Administrative/superuser connection (required for migrations, CLI, seeds, tests, Better Auth)
+DATABASE_ADMIN_URL=postgresql://postgres:postgres@localhost:5432/app_template_db?schema=public
 ```
+
+The documented environment precedence (system environment > `apps/api/.env` > root `.env` > code defaults) is implemented by the API environment loader.
+
+### Operational Procedures
+
+1. **Backup Before Changes**
+   Use a PostgreSQL 17 client (for example the `pgvector/pgvector:pg17` image when the host client is older):
+   ```bash
+   docker run --rm --network host -e PGPASSWORD -v /tmp/backups:/backups \
+     pgvector/pgvector:pg17 pg_dump -h <host> -p <port> -U <admin> \
+     -Fc -f /backups/app_template_db-<UTC-timestamp>.dump app_template_db
+   docker run --rm -v /tmp/backups:/backups pgvector/pgvector:pg17 \
+     pg_restore --list /backups/app_template_db-<UTC-timestamp>.dump
+   ```
+   Confirm the dump is non-empty and lists TOC entries before proceeding.
+
+2. **Apply Migrations**
+   Run `pnpm --filter api exec prisma migrate deploy` (Prisma prefers `DATABASE_ADMIN_URL` via `prisma.config.ts`). Confirm with `pnpm --filter api exec prisma migrate status` reporting that the database schema is up to date. Do not use `db push`, `--force-reset`, or `seed` against production data.
+
+3. **Rotate the Runtime Role Password**
+   Generate a strong alphanumeric 32-character password out-of-band, run
+   `ALTER ROLE template_app PASSWORD '<new-password>';` on `app_template_db` as
+   the admin role, update `DATABASE_URL` in `apps/api/.env`, and restart the API.
+   Never commit the password or store it in migrations or logs.
+
+4. **Role Creation Order**
+   The migration creates `template_app` without a password. After migrating a fresh database, set its password with `ALTER ROLE` before switching `DATABASE_URL` to `template_app`.
 
 ### Diagnosing Issues
 
@@ -164,14 +215,15 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app_template_db?schem
      ```sql
      SELECT current_setting('app.current_user_id', true);
      ```
-   - Ensure the transaction is running under `SET LOCAL ROLE monorepo_app` and wrapped in `withRLS()`.
+   - Ensure the transaction is running under `SET LOCAL ROLE template_app` and wrapped in `withRLS()` or `withSessionRls()`.
 
 2. **Permission Denied for Relation**
-   - The `monorepo_app` role may be missing table grants. Run:
+   - The `template_app` role may be missing table grants. Run:
      ```sql
-     GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA "public" TO monorepo_app;
-     GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA "public" TO monorepo_app;
+     GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA "public" TO template_app;
+     GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA "public" TO template_app;
      ```
+   - Ensure new migrations keep `template_app` as the grant target in schema `public` and `rls_auth`.
 
 3. **Running CLI Diagnostics Without RLS Restraints**
-   - When running administrative data repairs or offline CLI tasks, ensure `DATABASE_URL` uses the superuser role (`postgres` / `root`).
+   - Set `DATABASE_ADMIN_URL` to the superuser role (`postgres` / `root`) so migrations, seeds, tests, and administrative CLI commands bypass RLS even when `DATABASE_URL` uses `template_app`. When `DATABASE_ADMIN_URL` is unset, these commands fall back to `DATABASE_URL`.

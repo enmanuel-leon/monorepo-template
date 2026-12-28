@@ -1,66 +1,34 @@
-overrides:
-  '@better-auth/passkey': '1.6.23'
-  better-auth: '1.6.23'
-  hono: '4.13.9'
-  postcss: '8.5.23'
-  nanoid: '^3.3.17'
-  'postcss>nanoid': '^3.3.17'
-  '@fastify/static': '10.1.2'
-  '@hono/node-server': '2.0.12'
-  brace-expansion: '5.0.12'
-  fast-uri: '3.1.8'
-  js-yaml: '5.4.3'
-  react-router: '8.3.0'
-  uuid: '11.1.1'
-  valibot: '1.4.2'
-  smol-toml: '1.9.0'
-  mysql2: '3.24.4'
-  vitest: '4.1.11'
-  '@vitest/mocker': '4.1.11'
-  nodemailer: '10.0.15'
-  '@simplewebauthn/server': '13.3.3'
-  'deepmerge-ts': '8.0.2'
-  tinypool: '2.2.0'
-  source-map-js: '1.2.2'
-  fast-copy: '4.1.2'
-
 packages:
   - 'apps/*'
   - 'packages/*'
-
-onlyBuiltDependencies:
-  - '@prisma/engines'
-  - 'esbuild'
-  - 'prisma'
-  - '@simplewebauthn/server'
 
 catalog:
   # Runtime Frameworks & UI
   react: 19.2.7
   react-dom: 19.2.7
   lucide-react: 1.8.0
-  country-flag-icons: ^1.5.18
-  motion: ^12.4.0
-  zod: 4.4.3
-  fastify: 5.12.5
+  country-flag-icons: 1.6.20
+  motion: 12.42.2
+  zod: 4.6.7
+  fastify: 5.12.10
   '@fastify/cors': 11.3.0
   '@fastify/helmet': 13.0.2
   '@fastify/sensible': 6.0.4
   '@fastify/swagger': 9.7.0
-  '@fastify/swagger-ui': 6.1.0
+  '@fastify/swagger-ui': 6.1.5
   '@fastify/rate-limit': 11.1.0
   fastify-plugin: 6.0.0
 
   # Auth
-  better-auth: 1.6.23
-  '@better-auth/passkey': 1.6.23
+  better-auth: 1.7.31
+  '@better-auth/passkey': 1.7.31
   '@simplewebauthn/server': 13.3.3
 
   # Database & State
-  '@prisma/client': 7.6.0
-  prisma: 7.6.0
-  '@prisma/adapter-pg': 7.6.0
-  pg: 8.21.0
+  '@prisma/client': 7.10.1
+  prisma: 7.10.1
+  '@prisma/adapter-pg': 7.10.1
+  pg: 8.23.1
   ioredis: 5.11.1
   zustand: 5.0.12
 
@@ -72,49 +40,59 @@ catalog:
   class-variance-authority: 0.7.1
   tailwindcss: 4.2.2
   '@tailwindcss/vite': 4.2.2
-  react-router-dom: 7.18.1
+  react-router: 8.5.5
   sonner: 2.0.5
 
   # i18n
-  i18next: 25.2.1
-  react-i18next: 15.6.1
+  i18next: 27.2.16
+  react-i18next: 18.0.4
 
   # Utilities
   pino: 10.3.1
   pino-pretty: 13.1.3
-  nodemailer: 10.0.15
+  nodemailer: 11.4.1
   '@aws-sdk/client-s3': 3.1068.0
   '@aws-sdk/s3-request-presigner': 3.1068.0
-  '@google-cloud/storage': 7.21.0
+  '@google-cloud/storage': 9.1.0
 
   # Dev Tooling
   '@clack/prompts': 1.7.0
   typescript: 7.0.2
-  '@types/node': 25.9.3
+  '@types/node': 26.6.12
   '@types/react': 19.2.17
   '@types/react-dom': 19.2.3
   '@types/pg': 8.20.0
   '@types/nodemailer': 8.0.1
-  vite: 8.0.16
+  vite: 8.4.4
   '@vitejs/plugin-react': 6.0.1
-  tsx: 4.23.1
-  vitest: 4.1.11
-  '@vitest/coverage-v8': 4.1.11
-  turbo: 2.9.16
-  oxlint: 1.75.0
-  oxfmt: 0.60.0
+  tsx: 4.23.16
+  vitest: 5.1.2
+  '@vitest/coverage-v8': 5.1.2
+  turbo: 2.11.17
+  oxlint: 1.98.0
+  oxfmt: 0.83.0
   husky: 9.1.7
-  lint-staged: 17.0.7
-  knip: 6.16.1
-  '@commitlint/cli': 21.0.2
-  '@commitlint/config-conventional': 21.0.2
+  lint-staged: 17.7.1
+  knip: 6.57.0
+  '@commitlint/cli': 21.3.0
+  '@commitlint/config-conventional': 21.3.0
+  happy-dom: 21.0.4
+
+overrides:
+  js-yaml: '5.6.1'
+  mysql2: '3.27.0'
+  effect: '3.22.6'
+  fast-xml-parser: '5.12.1'
 
 allowBuilds:
   '@prisma/engines': true
   esbuild: true
   prisma: true
 
+minimumReleaseAge: 10080
+minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
-  - hono@4.13.9
-  - fast-copy@4.1.2
-  - js-yaml@5.4.3
+  - nodemailer
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  - 'prisma@7.10.1'

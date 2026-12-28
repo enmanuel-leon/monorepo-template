@@ -60,7 +60,7 @@ import { createAuthMiddleware } from 'better-auth/api';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { organization, admin, emailOTP } from 'better-auth/plugins';
 import { passkey } from '@better-auth/passkey';
-import { prisma } from './prisma.js';
+import { getAdminPrisma } from './prisma.js';
 import { env } from '../config/env.js';
 import { APP_NAME, AUTH_BASE_PATH } from '../config/constants.js';
 import { PASSWORD_POLICY } from '../constants/auth.constants.js';
@@ -76,7 +76,7 @@ export const auth = betterAuth({
       if (ctx.path === '/sign-up/email') {
         const body = ctx.body as { email?: string };
         if (body?.email) {
-          const existing = await prisma.user.findUnique({
+          const existing = await getAdminPrisma().user.findUnique({
             where: { email: body.email },
           });
           if (existing) {
@@ -97,7 +97,7 @@ export const auth = betterAuth({
   session: {
     modelName: 'userSession',
   },
-  database: prismaAdapter(prisma, {
+  database: prismaAdapter(getAdminPrisma(), {
     provider: 'postgresql',
   }),
   emailAndPassword: {
@@ -110,6 +110,8 @@ export const auth = betterAuth({
   plugins: buildPlugins(),
 });
 ```
+
+> **RLS trust boundary:** Better Auth runs before a request-scoped session context exists, so its catalogue adapter, sign-up hook, passkey/organization hooks and session lookups use `getAdminPrisma()` backed by `DATABASE_ADMIN_URL` (privileged, server-side only). Business controllers instead use the RLS-scoped runtime `prisma` proxy via `withSessionRls()` with the `template_app` role. Never expose `DATABASE_ADMIN_URL` to clients or frontend builds.
 
 ### 1.3 Fastify Route Integration (`apps/api/src/routes/v1/auth.route.ts`)
 
@@ -240,9 +242,11 @@ Passwordless authentication is powered by `@better-auth/passkey`, supporting har
 #### Backend Registration (`apps/api/src/lib/auth.ts`)
 
 ```typescript
+// rpID uses env.PASSKEY_RP_ID when set; otherwise it is derived from the
+// hostname of primaryOrigin (the first CORS_ORIGIN entry, localhost by default).
 passkey({
   rpName: APP_NAME,
-  rpID: 'localhost', // Production environment injects the primary domain
+  rpID: passkeyRpId,
   origin: primaryOrigin, // Validated against env.CORS_ORIGIN
 })
 ```

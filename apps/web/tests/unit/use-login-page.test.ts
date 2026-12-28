@@ -9,7 +9,7 @@ import { LOCALES } from '../../src/constants/locale.constants';
 const mockNavigate = vi.fn();
 let mockSearchParams = new URLSearchParams();
 
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router', () => ({
   useNavigate: () => mockNavigate,
   useSearchParams: () => [mockSearchParams],
 }));

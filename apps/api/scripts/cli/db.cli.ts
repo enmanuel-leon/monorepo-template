@@ -1,7 +1,8 @@
 import { spinner, log, confirm, isCancel, cancel, text, password } from '@clack/prompts';
 import { spawnSync } from 'node:child_process';
 import { z } from 'zod';
-import { prisma } from '../../src/lib/prisma.js';
+import { env } from '../../src/config/env.js';
+import { getAdminPrisma } from '../../src/lib/prisma.js';
 import { getSafeCommandEnvironment, SYSTEM_COMMANDS } from '../../src/config/command.js';
 import { SEED_DEFAULTS } from '../../src/constants/seed.constants.js';
 import { seedAdminEmailSchema, seedAdminPasswordSchema } from '../../src/schemas/seed.schema.js';
@@ -12,6 +13,13 @@ const seedAdminSelectionSchema = z.object({
 });
 
 type SeedAdminSelection = z.infer<typeof seedAdminSelectionSchema>;
+
+function resolveAdminDatabaseUrl(): string {
+  if (env.DATABASE_ADMIN_URL) {
+    return env.DATABASE_ADMIN_URL;
+  }
+  return env.DATABASE_URL;
+}
 
 async function promptSeedCredentials(): Promise<SeedAdminSelection | null> {
   let defaultEmail: string = SEED_DEFAULTS.ADMIN_EMAIL;
@@ -34,7 +42,7 @@ async function promptSeedCredentials(): Promise<SeedAdminSelection | null> {
     return null;
   }
 
-  const existingAdmin = await prisma.user.findUnique({
+  const existingAdmin = await getAdminPrisma().user.findUnique({
     where: { email },
     select: { id: true },
   });
@@ -74,6 +82,7 @@ async function promptSeedCredentials(): Promise<SeedAdminSelection | null> {
 function buildSeedEnvironment(credentials: SeedAdminSelection): NodeJS.ProcessEnv {
   const seedEnvironment: NodeJS.ProcessEnv = {
     SEED_ADMIN_EMAIL: credentials.email,
+    DATABASE_URL: resolveAdminDatabaseUrl(),
   };
   if (credentials.password) {
     seedEnvironment.SEED_ADMIN_PASSWORD = credentials.password;
@@ -86,7 +95,7 @@ export async function runDbDiagnostics(): Promise<void> {
   s.start('Connecting to PostgreSQL database...');
 
   try {
-    const result = await prisma.$queryRaw`SELECT 1 as connected`;
+    const result = await getAdminPrisma().$queryRaw`SELECT 1 as connected`;
     s.stop('Database connection successful!');
     log.info(`Database raw response: ${JSON.stringify(result)}`);
   } catch (error) {
@@ -105,7 +114,7 @@ export async function runDbPushAndSeed(): Promise<void> {
     {
       stdio: 'pipe',
       encoding: 'utf-8',
-      env: getSafeCommandEnvironment(),
+      env: getSafeCommandEnvironment({ DATABASE_URL: resolveAdminDatabaseUrl() }),
     },
   );
 
@@ -121,7 +130,7 @@ export async function runDbPushAndSeed(): Promise<void> {
   const seed = spawnSync(SYSTEM_COMMANDS.PNPM, ['exec', 'tsx', 'prisma/seed.ts'], {
     stdio: 'pipe',
     encoding: 'utf-8',
-    env: getSafeCommandEnvironment(),
+    env: getSafeCommandEnvironment({ DATABASE_URL: resolveAdminDatabaseUrl() }),
   });
 
   if (seed.status !== 0) {
@@ -153,7 +162,7 @@ export async function runDbForceResetAndSeed(): Promise<void> {
     {
       stdio: 'pipe',
       encoding: 'utf-8',
-      env: getSafeCommandEnvironment(),
+      env: getSafeCommandEnvironment({ DATABASE_URL: resolveAdminDatabaseUrl() }),
     },
   );
 
@@ -169,7 +178,7 @@ export async function runDbForceResetAndSeed(): Promise<void> {
   const seed = spawnSync(SYSTEM_COMMANDS.PNPM, ['exec', 'tsx', 'prisma/seed.ts'], {
     stdio: 'pipe',
     encoding: 'utf-8',
-    env: getSafeCommandEnvironment(),
+    env: getSafeCommandEnvironment({ DATABASE_URL: resolveAdminDatabaseUrl() }),
   });
 
   if (seed.status !== 0) {

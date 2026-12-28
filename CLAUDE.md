@@ -1,6 +1,6 @@
 # CLAUDE.md — AI Agent Context & Quick Reference Guide
 
-This repository is a production-ready fullstack monorepo template built with Node 24, Fastify 5, React 19, Vite 8, Prisma 7, Better Auth, Redis, and Tailwind CSS v4.
+This repository is a production-ready fullstack monorepo template built with Node 26, Fastify 5, React 19, Vite 8, Prisma 7, Better Auth, Redis, and Tailwind CSS v4.
 
 ---
 

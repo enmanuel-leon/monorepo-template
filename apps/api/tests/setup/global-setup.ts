@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
@@ -6,9 +7,26 @@ import { getSafeCommandEnvironment, SYSTEM_COMMANDS } from '../../src/config/com
 
 const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const TEST_DB_NAME = 'app_template_test_db';
+const RLS_MIGRATION_PATHS = [
+  resolve(
+    API_ROOT,
+    'prisma/migrations/20260930000000_enable_postgresql_rls_and_app_role/migration.sql',
+  ),
+  resolve(API_ROOT, 'prisma/migrations/20261228000000_create_template_app_role/migration.sql'),
+];
+
+function getSourceDatabaseUrl(): string | undefined {
+  if (process.env.TEST_DATABASE_URL) {
+    return process.env.TEST_DATABASE_URL;
+  }
+  if (process.env.DATABASE_ADMIN_URL) {
+    return process.env.DATABASE_ADMIN_URL;
+  }
+  return process.env.DATABASE_URL;
+}
 
 function getTestUrls(): { adminUrl: string; testUrl: string } {
-  const currentDbUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
+  const currentDbUrl = getSourceDatabaseUrl();
   if (currentDbUrl) {
     try {
       const parsedAdmin = new URL(currentDbUrl);
@@ -90,10 +108,26 @@ function pushSchema(): void {
   console.log('Test database schema pushed successfully.');
 }
 
+async function applyRlsMigrations(): Promise<void> {
+  console.log('Applying RLS migrations to test database...');
+  const client = new Client({ connectionString: TEST_CONNECTION_STRING });
+  try {
+    await client.connect();
+    for (const migrationPath of RLS_MIGRATION_PATHS) {
+      const migrationSql = readFileSync(migrationPath, 'utf8');
+      await client.query(migrationSql);
+    }
+  } finally {
+    await client.end();
+  }
+  console.log('RLS migrations applied to test database.');
+}
+
 export async function setup(): Promise<void> {
   console.log('Setting up integration test environment...');
   await ensureTestDatabase();
   pushSchema();
+  await applyRlsMigrations();
 }
 
 export async function teardown(): Promise<void> {

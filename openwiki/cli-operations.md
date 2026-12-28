@@ -10,10 +10,12 @@ pnpm cli
 
 ## 🗄️ Database Operations (PostgreSQL)
 
+Administrative database operations use `DATABASE_ADMIN_URL` when configured; otherwise they fall back to `DATABASE_URL`.
+
 - **Connection Diagnostics**: Verifies PostgreSQL connection, database name, table count, and latency.
 - **Schema Sync & Seed (`pnpm db:push`)**: Applies Prisma schema changes non-destructively and seeds countries and timezones. It does not create users or organizations.
 - **Create Administrator User**: Prompts for validated administrator credentials and creates the admin user, default organization, and welcome item independently from the reference seed.
-- **Full Database Reset (`pnpm db:reset`)**: Wipes the local database, recreates the schema, and seeds only reference data. Administrator creation remains a separate operation.
+- **Full Database Reset (`pnpm clean:reset` or CLI wipe option)**: `pnpm clean:reset` resets the local Docker volumes, pushes the schema, and seeds reference data. The CLI's full database wipe option recreates the schema with `prisma db push --force-reset` and seeds reference data. Administrator creation remains a separate operation.
 
 ---
 

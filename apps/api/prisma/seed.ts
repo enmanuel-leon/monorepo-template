@@ -1,4 +1,6 @@
-import { prisma } from '../src/lib/prisma.js';
+import { getAdminPrisma } from '../src/lib/prisma.js';
+
+const prisma = getAdminPrisma();
 
 interface CountrySeed {
   code: string;

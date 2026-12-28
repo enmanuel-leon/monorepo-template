@@ -8,8 +8,8 @@ Production-ready, highly optimized fullstack monorepo template built with **Fast
 
 ### 1. Prerequisites
 
-- **Node.js**: `>= 24.0.0`
-- **pnpm**: `>= 10.33.0`
+- **Node.js**: `>= 26.0.0`
+- **pnpm**: `>= 11.10.0`
 - **Docker**: Docker Desktop / Engine with Docker Compose
 
 ### 2. Installation
@@ -111,7 +111,7 @@ Environment variables follow a strict hierarchy of precedence across local devel
 - `apps/api/.env` contains backend runtime configuration and secrets.
 - `apps/web/.env` contains frontend build-time values, normally using the `VITE_*` prefix.
 - When the same variable exists in multiple sources, process variables have the highest priority, followed by the application file, the root file, and finally code defaults.
-- The root `.env` is not automatically merged into every app process. Keep application files explicit unless a loader intentionally implements the root file as a fallback.
+- The API loads the root `.env` as a shared fallback and overlays `apps/api/.env`; system environment variables remain authoritative over both files.
 - Backend-only values such as `DATABASE_URL`, `REDIS_URL`, storage credentials, and authentication secrets must not be exposed through the frontend.
 
 ### Frontend Build-Time Injection (`VITE_*`)
@@ -123,7 +123,7 @@ Environment variables follow a strict hierarchy of precedence across local devel
 
 ## 🛠️ VS Code & Cursor Task Integration
 
-The repository includes `.vscode/tasks.json` preconfigured with 8 one-click tasks:
+The repository includes `.vscode/tasks.json` preconfigured with 10 one-click tasks:
 
 - `Infra: Start (Docker)` — Spin up local Postgres + Redis + MinIO.
 - `Dev: All (BE + FE)` — Run both apps in parallel with Turborepo.

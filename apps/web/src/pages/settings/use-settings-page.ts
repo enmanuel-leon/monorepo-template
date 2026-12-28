@@ -1,5 +1,5 @@
 import { useState, useEffect, type SyntheticEvent } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { authClient } from '../../lib/auth-client';
 import { apiFetch } from '../../lib/api-client';

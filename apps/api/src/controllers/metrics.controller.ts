@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { auth } from '../lib/auth.js';
+import { withSessionRls } from '../lib/rls-client.js';
 import { getMetricsSummary } from '../services/metrics.service.js';
 import { AUTH_ERROR_CODES } from '../constants/auth.constants.js';
 
@@ -18,10 +19,12 @@ export async function getMetricsSummaryHandler(
   }
 
   try {
-    const metrics = await getMetricsSummary({
-      userId: session.user.id,
-      organizationId,
-    });
+    const metrics = await withSessionRls(session, () =>
+      getMetricsSummary({
+        userId: session.user.id,
+        organizationId,
+      }),
+    );
 
     return reply.send({ metrics });
   } catch (err: unknown) {
