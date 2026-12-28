@@ -2,7 +2,7 @@ export const RLS_SESSION_VARS = {
   USER_ID: 'app.current_user_id',
   USER_EMAIL: 'app.current_user_email',
   IS_ADMIN: 'app.is_admin',
-  ROLE: 'monorepo_app',
+  ROLE: 'template_app',
 } as const;
 
 export const RLS_ERROR_CODES = {

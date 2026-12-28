@@ -27,15 +27,28 @@ The root `.env` is not a secure secret store. Do not place backend secrets there
 
 ## Application Loading Behavior
 
-The API loads its application environment file from the API working directory. The root `.env` is currently used directly by Docker Compose and is not automatically merged into every application process.
+The API environment loader in `apps/api/src/config/env.ts` implements the documented precedence:
 
-If a future loader reads both the root and application files, it must use this order:
+1. Load the monorepo root `/.env` as the shared fallback.
+2. Overlay `apps/api/.env` as the application-specific override.
+3. Apply only variables that are not already present in `process.env`, so OS, container, CI, and Kubernetes values remain authoritative.
 
-1. Load the root `.env` as the shared fallback.
-2. Load the application `.env` as the app-specific override.
-3. Restore existing `process.env` values so system and container variables remain authoritative.
+Because both files are merged before being applied, `apps/api/.env` wins over `/.env`, and a variable exported by the host or container wins over both files. Code defaults and Zod fallbacks apply last.
 
-This makes the application file more specific than the root file without exposing backend configuration to the frontend.
+---
+
+## Database Connection Variables
+
+- **`DATABASE_URL`**: Runtime connection string used by the API. It must use the dedicated `template_app` role (`NOSUPERUSER`, `NOBYPASSRLS`) created by migration `20261228000000_create_template_app_role`. The runtime is fail-closed: queries outside an RLS transaction return no rows or violate policy checks.
+- **`DATABASE_ADMIN_URL`** (required for admin operations): Administrative/superuser connection string for migrations, seeds, tests, administrative CLI commands, and Better Auth server-side queries. Falls back to `DATABASE_URL` when unset, but the runtime layout requires it.
+
+App-wide runtime RLS enforcement is active. Controllers execute business queries through `withSessionRls()` (which runs `SET LOCAL ROLE template_app` and sets session variables inside a transaction); the exported `prisma` client is an `AsyncLocalStorage`-aware proxy so services keep working unchanged and fail closed outside an RLS context. Better Auth uses the privileged `DATABASE_ADMIN_URL` connection as a server-side trust boundary because authentication happens before a session context exists.
+
+---
+
+## Passkey Configuration
+
+- **`PASSKEY_RP_ID`** (optional): WebAuthn relying party ID. Defaults to the hostname of the primary origin (the first `CORS_ORIGIN` entry, which resolves to `localhost` by default).
 
 ---
 

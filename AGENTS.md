@@ -12,7 +12,7 @@ Read this document before executing any code modifications. These rules are enfo
 
 Fullstack monorepo template built with modern web technologies, strict type safety, and microservice-ready architecture.
 
-- **Primary Language/Runtime:** TypeScript 7 on Node.js 24 (ESM native)
+- **Primary Language/Runtime:** TypeScript 7 on Node.js 26 (ESM native)
 - **Package Manager:** pnpm 11 (Workspace with catalog and overrides)
 - **Framework & Libraries:** Fastify 5 (API), React 19 + Vite 8 (SPA Client)
 - **Authentication:** Better Auth (with Passkey / WebAuthn, Organization, Admin plugins)

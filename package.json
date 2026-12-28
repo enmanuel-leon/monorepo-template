@@ -1,6 +1,6 @@
 {
   "name": "monorepo-app-template",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Production-ready fullstack monorepo template with Fastify 5, React 19, Prisma 7, Better Auth, and Docker.",
   "scripts": {
@@ -20,6 +20,7 @@
     "infra:up": "docker compose -f docker/docker-compose.dev.yml up -d",
     "infra:down": "docker compose -f docker/docker-compose.dev.yml down",
     "infra:logs": "docker compose -f docker/docker-compose.dev.yml logs -f",
+    "infra:ps": "docker compose -f docker/docker-compose.dev.yml ps",
     "docker:stack:up": "docker compose -f docker/docker-compose.yml up -d --build",
     "docker:stack:down": "docker compose -f docker/docker-compose.yml down",
     "db:push": "pnpm --filter api db:push",
@@ -47,8 +48,8 @@
     "turbo": "catalog:"
   },
   "engines": {
-    "node": ">=24.0.0",
-    "pnpm": ">=10.33.0"
+    "node": ">=26.0.0",
+    "pnpm": ">=11.10.0"
   },
   "packageManager": "pnpm@11.10.0"
 }

@@ -14,13 +14,19 @@ for (const [key, value] of Object.entries(processEnv)) {
   }
 }
 
+let datasourceUrl = 'postgresql://postgres:postgres@localhost:5432/app_template_db';
+if (process.env.DATABASE_ADMIN_URL) {
+  datasourceUrl = process.env.DATABASE_ADMIN_URL;
+} else if (process.env.DATABASE_URL) {
+  datasourceUrl = process.env.DATABASE_URL;
+}
+
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
   },
   datasource: {
-    url:
-      process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/app_template_db',
+    url: datasourceUrl,
   },
 });

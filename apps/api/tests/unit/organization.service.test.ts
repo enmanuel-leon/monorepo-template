@@ -81,25 +81,36 @@ describe('Organization Service Unit Tests', () => {
         updatedAt: new Date(),
       };
 
-      const createSpy = vi
-        .spyOn(prisma.organization, 'create')
+      const createOrganizationSpy = vi
+        .spyOn(prisma.organization, 'createMany')
+        .mockResolvedValue({ count: 1 });
+      const createMemberSpy = vi.spyOn(prisma.member, 'createMany').mockResolvedValue({ count: 1 });
+      const findCreatedSpy = vi
+        .spyOn(prisma.organization, 'findUniqueOrThrow')
         .mockResolvedValue(
-          mockCreated as unknown as Awaited<ReturnType<typeof prisma.organization.create>>,
+          mockCreated as unknown as Awaited<
+            ReturnType<typeof prisma.organization.findUniqueOrThrow>
+          >,
         );
 
       const result = await createOrganizationForUser('u-1', 'New Org', 'new-org');
 
-      expect(createSpy).toHaveBeenCalledWith({
-        data: {
+      expect(createOrganizationSpy).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          id: expect.any(String),
           name: 'New Org',
           slug: 'new-org',
-          members: {
-            create: {
-              userId: 'u-1',
-              role: MEMBER_ROLES.OWNER,
-            },
-          },
-        },
+        }),
+      });
+      expect(createMemberSpy).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          organizationId: expect.any(String),
+          userId: 'u-1',
+          role: MEMBER_ROLES.OWNER,
+        }),
+      });
+      expect(findCreatedSpy).toHaveBeenCalledWith({
+        where: { id: expect.any(String) },
       });
       expect(result).toEqual(mockCreated);
     });

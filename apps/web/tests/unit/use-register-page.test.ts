@@ -6,7 +6,7 @@ import { useRegisterPage } from '../../src/pages/register/use-register-page';
 import { authClient } from '../../src/lib/auth-client';
 
 const mockNavigate = vi.fn();
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router', () => ({
   useNavigate: () => mockNavigate,
 }));
 

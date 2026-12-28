@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { auth } from '../lib/auth.js';
 import { prisma } from '../lib/prisma.js';
+import { withSessionRls } from '../lib/rls-client.js';
 import {
   listUserOrganizations,
   createOrganizationForUser,
@@ -14,7 +15,7 @@ export async function getOrganizations(request: FastifyRequest, reply: FastifyRe
     return reply.status(401).send({ message: 'Unauthorized' });
   }
 
-  const organizations = await listUserOrganizations(session.user.id);
+  const organizations = await withSessionRls(session, () => listUserOrganizations(session.user.id));
   return reply.send({ organizations });
 }
 
@@ -27,14 +28,22 @@ export async function createOrganization(
     return reply.status(401).send({ message: 'Unauthorized' });
   }
 
-  const existingOwner = await prisma.member.findFirst({
-    where: {
-      userId: session.user.id,
-      role: MEMBER_ROLES.OWNER,
-    },
+  const createdOrganization = await withSessionRls(session, async () => {
+    const existingOwner = await prisma.member.findFirst({
+      where: {
+        userId: session.user.id,
+        role: MEMBER_ROLES.OWNER,
+      },
+    });
+
+    if (existingOwner) {
+      return null;
+    }
+
+    return createOrganizationForUser(session.user.id, request.body.name, request.body.slug);
   });
 
-  if (existingOwner) {
+  if (!createdOrganization) {
     return reply.status(403).send({
       error: {
         code: AUTH_ERROR_CODES.OWNER_LIMIT_REACHED,
@@ -44,12 +53,7 @@ export async function createOrganization(
     });
   }
 
-  const org = await createOrganizationForUser(
-    session.user.id,
-    request.body.name,
-    request.body.slug,
-  );
-  return reply.status(201).send(org);
+  return reply.status(201).send(createdOrganization);
 }
 
 export async function getOrganizationInvitations(
@@ -70,14 +74,16 @@ export async function getOrganizationInvitations(
   }
 
   try {
-    const result = await listOrganizationInvitations({
-      organizationId: request.params.organizationId,
-      userId: session.user.id,
-      page: request.query.page,
-      pageSize: request.query.pageSize,
-      status: request.query.status,
-      sortOrder: request.query.sortOrder,
-    });
+    const result = await withSessionRls(session, () =>
+      listOrganizationInvitations({
+        organizationId: request.params.organizationId,
+        userId: session.user.id,
+        page: request.query.page,
+        pageSize: request.query.pageSize,
+        status: request.query.status,
+        sortOrder: request.query.sortOrder,
+      }),
+    );
 
     return reply.send(result);
   } catch (err: unknown) {

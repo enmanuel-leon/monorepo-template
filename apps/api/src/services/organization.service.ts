@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { prisma } from '../lib/prisma.js';
 import {
   MEMBER_ROLES,
@@ -32,17 +33,26 @@ export async function listUserOrganizations(userId: string) {
 }
 
 export async function createOrganizationForUser(userId: string, name: string, slug?: string) {
-  return prisma.organization.create({
+  const organizationId = randomUUID();
+
+  await prisma.organization.createMany({
     data: {
+      id: organizationId,
       name,
       slug,
-      members: {
-        create: {
-          userId,
-          role: MEMBER_ROLES.OWNER,
-        },
-      },
     },
+  });
+
+  await prisma.member.createMany({
+    data: {
+      organizationId,
+      userId,
+      role: MEMBER_ROLES.OWNER,
+    },
+  });
+
+  return prisma.organization.findUniqueOrThrow({
+    where: { id: organizationId },
   });
 }
 

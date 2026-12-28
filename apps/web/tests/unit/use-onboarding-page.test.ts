@@ -6,7 +6,7 @@ import { authClient } from '../../src/lib/auth-client';
 import * as apiClient from '../../src/lib/api-client';
 
 const mockNavigate = vi.fn();
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router', () => ({
   useNavigate: () => mockNavigate,
 }));
 

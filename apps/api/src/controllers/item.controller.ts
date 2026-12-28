@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { auth } from '../lib/auth.js';
+import { withSessionRls } from '../lib/rls-client.js';
 import { listItems, createItem, deleteItem } from '../services/item.service.js';
 import { AUTH_ERROR_CODES } from '../constants/auth.constants.js';
 
@@ -12,7 +13,9 @@ export async function getItems(
     return reply.status(401).send({ message: 'Unauthorized' });
   }
 
-  const items = await listItems(session.user.id, request.query.organizationId);
+  const items = await withSessionRls(session, () =>
+    listItems(session.user.id, request.query.organizationId),
+  );
   return reply.send(items);
 }
 
@@ -28,12 +31,14 @@ export async function postItem(
   }
 
   try {
-    const item = await createItem({
-      title: request.body.title,
-      description: request.body.description,
-      userId: session.user.id,
-      organizationId: request.body.organizationId,
-    });
+    const item = await withSessionRls(session, () =>
+      createItem({
+        title: request.body.title,
+        description: request.body.description,
+        userId: session.user.id,
+        organizationId: request.body.organizationId,
+      }),
+    );
 
     return reply.status(201).send(item);
   } catch (err: unknown) {
@@ -61,7 +66,9 @@ export async function removeItem(
     return reply.status(401).send({ message: 'Unauthorized' });
   }
 
-  const result = await deleteItem(request.params.id, session.user.id);
+  const result = await withSessionRls(session, () =>
+    deleteItem(request.params.id, session.user.id),
+  );
 
   if (result.notFound) {
     return reply.status(404).send({

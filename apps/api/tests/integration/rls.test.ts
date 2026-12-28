@@ -15,6 +15,7 @@ const ITEM_TITLES = {
   USER_A_ITEM: 'User A Confidential Item',
   USER_B_FORGED_ITEM: 'User B Forged Item',
   MODIFIED_TITLE: 'Unauthorized Title Change',
+  PROXY_CONTEXT_ITEM: 'Proxy Context Isolation Item',
 } as const;
 
 const NOTIFICATION_MESSAGES = {
@@ -233,5 +234,32 @@ describe('PostgreSQL Native Row-Level Security (RLS) Integration Tests', () => {
       });
     });
     expect(unauthNotifs).toHaveLength(0);
+  });
+
+  it('delegates proxied prisma calls to the active RLS transaction client', async () => {
+    const contextItem = await withRLS({ userId: userA.id, email: userA.email }, async () => {
+      return prisma.item.create({
+        data: {
+          title: ITEM_TITLES.PROXY_CONTEXT_ITEM,
+          userId: userA.id,
+          status: ITEM_STATUS.ACTIVE,
+        },
+      });
+    });
+    expect(contextItem.id).toBeDefined();
+
+    const userAItems = await withRLS({ userId: userA.id, email: userA.email }, async () => {
+      return prisma.item.findMany({
+        where: { id: contextItem.id },
+      });
+    });
+    expect(userAItems).toHaveLength(1);
+
+    const userBItems = await withRLS({ userId: userB.id, email: userB.email }, async () => {
+      return prisma.item.findMany({
+        where: { id: contextItem.id },
+      });
+    });
+    expect(userBItems).toHaveLength(0);
   });
 });

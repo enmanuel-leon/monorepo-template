@@ -3,7 +3,8 @@ import { createAuthMiddleware } from 'better-auth/api';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { organization, admin, emailOTP } from 'better-auth/plugins';
 import { passkey } from '@better-auth/passkey';
-import { prisma } from './prisma.js';
+import { getAdminPrisma } from './prisma.js';
+import { withRLS } from './rls-client.js';
 import { env } from '../config/env.js';
 import { APP_NAME, AUTH_BASE_PATH } from '../config/constants.js';
 import { sendEmail } from '../services/email/email.service.js';
@@ -18,16 +19,28 @@ function buildTrustedOrigins(): string[] {
   return Array.from(new Set(origins));
 }
 
+function resolvePasskeyRpId(primaryOrigin: string): string {
+  if (env.PASSKEY_RP_ID) {
+    return env.PASSKEY_RP_ID;
+  }
+  try {
+    return new URL(primaryOrigin).hostname;
+  } catch {
+    return 'localhost';
+  }
+}
+
 function buildPlugins(): BetterAuthPlugin[] {
   let primaryOrigin = 'http://localhost:5173';
   if (env.CORS_ORIGIN.length > 0 && env.CORS_ORIGIN[0]) {
     primaryOrigin = env.CORS_ORIGIN[0];
   }
+  const passkeyRpId = resolvePasskeyRpId(primaryOrigin);
 
   return [
     organization({
       allowUserToCreateOrganization: async (user) => {
-        const existingOwnerMembership = await prisma.member.findFirst({
+        const existingOwnerMembership = await getAdminPrisma().member.findFirst({
           where: {
             userId: user.id,
             role: 'owner',
@@ -84,16 +97,18 @@ function buildPlugins(): BetterAuthPlugin[] {
           }
 
           try {
-            await createNotification({
-              userId: user.id,
-              type: NOTIFICATION_TYPES.ORGANIZATION_MEMBER_REMOVED,
-              title: notifTitle,
-              message: notifMessage,
-              metadata: {
-                organizationId: organization.id,
-                organizationName: organization.name,
-              },
-            });
+            await withRLS({ userId: user.id, email: user.email }, () =>
+              createNotification({
+                userId: user.id,
+                type: NOTIFICATION_TYPES.ORGANIZATION_MEMBER_REMOVED,
+                title: notifTitle,
+                message: notifMessage,
+                metadata: {
+                  organizationId: organization.id,
+                  organizationName: organization.name,
+                },
+              }),
+            );
           } catch (err) {
             logger.error({ err }, 'Failed to create in-app notification for removed member');
           }
@@ -124,7 +139,7 @@ function buildPlugins(): BetterAuthPlugin[] {
     }),
     passkey({
       rpName: APP_NAME,
-      rpID: 'localhost',
+      rpID: passkeyRpId,
       origin: primaryOrigin,
     }),
     admin(),
@@ -194,7 +209,7 @@ export const auth = betterAuth({
       if (ctx.path === '/sign-up/email') {
         const body = ctx.body as { email?: string };
         if (body?.email) {
-          const existing = await prisma.user.findUnique({
+          const existing = await getAdminPrisma().user.findUnique({
             where: { email: body.email },
           });
           if (existing) {
@@ -215,7 +230,7 @@ export const auth = betterAuth({
   session: {
     modelName: 'userSession',
   },
-  database: prismaAdapter(prisma, {
+  database: prismaAdapter(getAdminPrisma(), {
     provider: 'postgresql',
   }),
   emailAndPassword: {
